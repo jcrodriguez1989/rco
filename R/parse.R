@@ -6,13 +6,16 @@ parse_text <- function(text) {
   parsed_text <- base::parse(text = text, keep.source = TRUE)
   pd <- utils::getParseData(parsed_text, includeText = TRUE)
 
-  # bug related to styler bug #216
-  if (any(grepl("^\\[[[:digit:]]+ chars quoted with '.']$", pd$text))) {
-    stop("Bug #22 : Your code has a really long string.", call. = FALSE)
-  }
-
   if (nrow(pd) == 0) {
     return(pd)
+  }
+
+  # Recover truncated STR_CONST text (related to styler issue #216).
+  # Clearing text ensures getParseText() recovers source on all R versions.
+  trunc_idx <- which(pd$token == "STR_CONST" & startsWith(pd$text, "["))
+  if (length(trunc_idx) > 0) {
+    pd$text[trunc_idx] <- ""
+    pd$text[trunc_idx] <- utils::getParseText(pd, pd$id[trunc_idx])
   }
 
   # pos_id to reorder code text
